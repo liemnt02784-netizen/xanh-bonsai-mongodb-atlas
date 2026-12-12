@@ -1,0 +1,53 @@
+# Xanh Bonsai
+
+Web bán cây bonsai viết bằng Servlet/JSP, dữ liệu lưu trên MongoDB Atlas. Đồ án nhóm 3, môn Phát triển Web với JSP & Servlet, Đại học Hoa Sen.
+
+Thành viên: Nguyễn Thành Liêm, Đỗ Nguyễn Tuấn Kiệt, Nguyễn Hùng Trung.
+
+## Chức năng
+
+- Đăng ký, đăng nhập, đăng xuất (mật khẩu băm bằng BCrypt)
+- Xem, thêm, sửa, xóa sản phẩm (id, name, category, price)
+- Trang chi tiết với thông tin thêm khác nhau cho từng cây
+- Tìm theo tên, lọc danh mục, sắp xếp theo giá, phân trang
+- Thống kê theo danh mục bằng Aggregation Pipeline
+
+## Công nghệ
+
+JDK 21, Tomcat 10.1, Jakarta Servlet 6 / JSP / JSTL 3, MongoDB Java Driver 5, Bootstrap 5, Maven.
+
+## Cài đặt
+
+1. Trên MongoDB Atlas: tạo cluster M0, tạo Database User, thêm IP của máy vào Network Access.
+2. Đặt biến môi trường rồi mở lại IDE:
+
+   | Biến | Giá trị |
+   |---|---|
+   | `MONGODB_URI` | chuỗi kết nối lấy ở Atlas, mục Connect > Drivers > Java |
+   | `MONGODB_DB` | tên database, bỏ trống thì dùng `atlas_product_app` |
+
+3. Build và chạy:
+
+   ```
+   mvn clean package
+   ```
+
+   Chép `target/atlas-product-app.war` vào thư mục `webapps` của Tomcat, hoặc mở project bằng NetBeans rồi bấm Run.
+4. Mở `http://localhost:8080/atlas-product-app/`, đăng ký, đăng nhập, bấm **Nạp dữ liệu mẫu** để có 30 cây.
+
+Chuỗi kết nối chứa mật khẩu, không ghi vào code hay đưa lên Git.
+
+## Cấu trúc
+
+```
+src/main/java/vn/edu/hsu/atlasapp
+  config/      kết nối MongoDB Atlas
+  listener/    tạo DAO khi web khởi động
+  filter/      chặn người chưa đăng nhập
+  controller/  FrontController và các controller con
+  dao/         đọc, ghi dữ liệu MongoDB
+  model/       Product, User, CategoryStat
+src/main/webapp
+  WEB-INF/     trang JSP và tag file
+  assets/      CSS, font, ảnh
+```

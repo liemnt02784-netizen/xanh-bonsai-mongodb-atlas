@@ -1,0 +1,278 @@
+package vn.edu.hsu.atlasapp.controller;
+
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import vn.edu.hsu.atlasapp.dao.ProductDao;
+import vn.edu.hsu.atlasapp.model.CategoryStat;
+import vn.edu.hsu.atlasapp.model.Product;
+
+/**
+ * CRUD sản phẩm, trang chi tiết, tìm kiếm, phân trang và thống kê.
+ *
+ * @author Nhóm 3
+ */
+@WebServlet("/WEB-INF/product")
+public final class ProductController extends HttpServlet {
+
+    private static final int PAGE_SIZE = 12;
+    private static final int IMAGE_COUNT = 30;
+    private static final int MAX_DETAILS = 8;
+    private static final List<String> CATEGORIES = List.of("Thông", "Tùng bách", "Hoa và lá");
+    private static final BigDecimal MAX_PRICE = new BigDecimal("1000000000");
+
+    /** Dữ liệu mẫu: tên, danh mục, giá, thông tin thêm. Dòng thứ n dùng ảnh n.jpg. */
+    private static final String[][] SAMPLES = {
+        {"Thông năm lá cổ thụ", "Thông", "18500000", "Tuổi cây: 60 năm; Chiều cao: 70 cm; Dáng: Trực"},
+        {"Thông lá bạc", "Thông", "7200000", "Tuổi cây: 25 năm; Chiều cao: 45 cm; Ánh sáng: Nắng buổi sáng"},
+        {"Thông vàng thân rồng", "Thông", "12500000", "Tuổi cây: 45 năm; Dáng: Thân uốn rồng; Chậu: Gốm nâu chữ nhật"},
+        {"Thông trăng tròn", "Thông", "4500000", "Chiều cao: 30 cm; Hợp đặt ở: Phòng khách, góc thiền"},
+        {"Thông đen dáng chữ S", "Thông", "9800000", "Tuổi cây: 35 năm; Dáng: Chữ S; Tưới nước: 2 ngày một lần"},
+        {"Thông lùn tán xòe", "Thông", "6300000", "Chiều cao: 38 cm; Dáng: Tán xòe ngang; Chậu: Đất nung tròn"},
+        {"Thông xanh sân thượng", "Thông", "3900000", "Chịu gió: Tốt; Ánh sáng: Nắng cả ngày"},
+        {"Tùng chậu đen để bàn", "Tùng bách", "2400000", "Chiều cao: 25 cm; Hợp đặt ở: Bàn trà, ban công"},
+        {"Tùng thân lũa trăm năm", "Tùng bách", "48000000", "Tuổi cây: 100 năm; Dáng: Thân lũa; Chăm sóc: Có thợ đến cắt tỉa 2 lần/năm"},
+        {"Tùng rễ nổi", "Tùng bách", "11000000", "Tuổi cây: 40 năm; Dáng: Rễ nổi; Chậu: Đất nung tròn"},
+        {"Tùng thác đổ", "Tùng bách", "15900000", "Tuổi cây: 50 năm; Dáng: Thác đổ; Tưới nước: Mỗi ngày vào sáng sớm"},
+        {"Bách tán xanh ngọc", "Tùng bách", "6700000", "Chiều cao: 50 cm; Chậu: Gốm trắng vuông bo góc"},
+        {"Tùng bệ đá", "Tùng bách", "21000000", "Tuổi cây: 70 năm; Tặng kèm: Bệ đá; Giao hàng: Nội thành, 2 người khiêng"},
+        {"Tùng gió lùa chậu ngọc", "Tùng bách", "13400000", "Dáng: Gió lùa; Chậu: Men xanh ngọc"},
+        {"Tùng mini nhà kính", "Tùng bách", "1900000", "Chiều cao: 20 cm; Độ khó: Dễ chăm"},
+        {"Tùng tháp chín tầng", "Tùng bách", "32000000", "Tuổi cây: 80 năm; Số tầng tán: 9; Chiều cao: 95 cm"},
+        {"Tùng cành bay", "Tùng bách", "5200000", "Dáng: Một cành vươn dài; Chậu: Gốm đen cao chân"},
+        {"Tùng mây bạc", "Tùng bách", "8600000", "Tuổi cây: 30 năm; Màu lá: Xanh bạc"},
+        {"Cổ thụ rễ bám đất", "Hoa và lá", "16800000", "Tuổi cây: 55 năm; Dáng: Rễ bám; Chiều cao: 80 cm"},
+        {"Lá đỏ mùa thu", "Hoa và lá", "10500000", "Mùa đẹp nhất: Tháng 10 đến tháng 12; Tuổi cây: 30 năm"},
+        {"Hoa giấy tím", "Hoa và lá", "5600000", "Mùa hoa: Gần như quanh năm; Màu hoa: Tím; Ánh sáng: Nắng cả ngày"},
+        {"Sâm si để bàn", "Hoa và lá", "450000", "Chiều cao: 22 cm; Độ khó: Rất dễ chăm; Hợp làm quà: Có"},
+        {"Mai vàng ngày Tết", "Hoa và lá", "14200000", "Mùa hoa: Tết Nguyên đán; Màu hoa: Vàng; Lặt lá: Trước Tết khoảng 15 ngày"},
+        {"Đôi gốc lá phong", "Hoa và lá", "9400000", "Số gốc: 2; Màu lá: Xanh chuyển đỏ"},
+        {"Cây xanh năm tầng", "Hoa và lá", "7800000", "Số tầng tán: 5; Chiều cao: 60 cm; Chậu: Sứ trắng"},
+        {"Tán dù lá nhỏ", "Hoa và lá", "3600000", "Dáng: Tán dù; Chiều cao: 35 cm"},
+        {"Cây thế chậu sứ hoa", "Hoa và lá", "12900000", "Số tầng tán: 8; Chậu: Sứ vẽ hoa xanh; Hợp đặt ở: Sân trước nhà"},
+        {"Tán tròn chậu men đen", "Hoa và lá", "2800000", "Dáng: Tán tròn; Chậu: Men đen bóng"},
+        {"Cành thưa bát xanh", "Hoa và lá", "1500000", "Dáng: Văn nhân; Hợp đặt ở: Bàn làm việc"},
+        {"Cây non lá xanh", "Hoa và lá", "690000", "Tuổi cây: 3 năm; Độ khó: Dễ chăm; Hợp với: Người mới chơi"}
+    };
+
+    @Override
+    protected void service(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        String action = (String) request.getAttribute("action");
+        request.setAttribute("categories", CATEGORIES);
+        request.setAttribute("imageCount", IMAGE_COUNT);
+        if ("POST".equals(request.getMethod())) {
+            switch (action) {
+                case "create" -> save(request, response, false);
+                case "update" -> save(request, response, true);
+                case "delete" -> delete(request, response);
+                case "seed" -> seed(request, response);
+                default -> response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            }
+            return;
+        }
+        switch (action) {
+            case "index" -> index(request, response);
+            case "create" -> showForm(request, response, new Product(), false, "", "");
+            case "detail" -> detail(request, response);
+            case "edit" -> {
+                Optional<Product> product = dao().findById(request.getParameter("id"));
+                if (product.isEmpty()) {
+                    response.sendError(HttpServletResponse.SC_NOT_FOUND);
+                } else {
+                    showForm(request, response, product.get(), true,
+                            product.get().getPrice().toPlainString(), detailsToText(product.get().getDetails()));
+                }
+            }
+            case "confirmDelete" -> {
+                Optional<Product> product = dao().findById(request.getParameter("id"));
+                if (product.isEmpty()) {
+                    response.sendError(HttpServletResponse.SC_NOT_FOUND);
+                } else {
+                    request.setAttribute("product", product.get());
+                    ControllerHelper.view(request, response, "confirmDelete");
+                }
+            }
+            case "stats" -> stats(request, response);
+            default -> response.sendError(HttpServletResponse.SC_NOT_FOUND);
+        }
+    }
+
+    private ProductDao dao() {
+        return (ProductDao) getServletContext().getAttribute("productDao");
+    }
+
+    private void index(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        String keyword = ControllerHelper.param(request, "q");
+        String category = ControllerHelper.param(request, "category");
+        String sort = ControllerHelper.param(request, "sort");
+        String pageParam = ControllerHelper.param(request, "page");
+        long total = dao().count(keyword, category);
+        int pageCount = (int) Math.max(1, (total + PAGE_SIZE - 1) / PAGE_SIZE);
+        int page = pageParam.matches("\\d{1,6}") ? Integer.parseInt(pageParam) : 1;
+        page = Math.min(Math.max(page, 1), pageCount);
+
+        request.setAttribute("products", dao().search(keyword, category, sort, page, PAGE_SIZE));
+        request.setAttribute("q", keyword);
+        request.setAttribute("category", category);
+        request.setAttribute("sort", sort);
+        request.setAttribute("page", page);
+        request.setAttribute("pageCount", pageCount);
+        request.setAttribute("total", total);
+        request.setAttribute("emptyShop", total == 0 && keyword.isEmpty() && category.isEmpty());
+        ControllerHelper.view(request, response, "index");
+    }
+
+    /** Trang chi tiết một cây, kèm tối đa 4 cây cùng danh mục. */
+    private void detail(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        Optional<Product> found = dao().findById(request.getParameter("id"));
+        if (found.isEmpty()) {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+        Product product = found.get();
+        List<Product> related = dao().search("", product.getCategory(), "", 1, 5).stream()
+                .filter(p -> !p.getId().equals(product.getId())).limit(4).toList();
+        request.setAttribute("product", product);
+        request.setAttribute("related", related);
+        ControllerHelper.view(request, response, "detail");
+    }
+
+    private void showForm(HttpServletRequest request, HttpServletResponse response, Product product,
+            boolean editing, String priceText, String detailsText) throws ServletException, IOException {
+        request.setAttribute("product", product);
+        request.setAttribute("editing", editing);
+        request.setAttribute("priceText", priceText);
+        request.setAttribute("detailsText", detailsText);
+        ControllerHelper.view(request, response, "form");
+    }
+
+    /** Dùng chung cho tạo mới và cập nhật. */
+    private void save(HttpServletRequest request, HttpServletResponse response, boolean editing)
+            throws ServletException, IOException {
+        String name = ControllerHelper.param(request, "name");
+        String category = ControllerHelper.param(request, "category");
+        String priceText = ControllerHelper.param(request, "price");
+        String image = ControllerHelper.param(request, "image");
+        String detailsText = ControllerHelper.param(request, "details");
+
+        Map<String, String> errors = new LinkedHashMap<>();
+        if (name.length() < 2 || name.length() > 100) {
+            errors.put("name", "Tên từ 2 đến 100 ký tự.");
+        }
+        if (!CATEGORIES.contains(category)) {
+            errors.put("category", "Hãy chọn danh mục.");
+        }
+        BigDecimal price = priceText.matches("\\d{1,10}") ? new BigDecimal(priceText) : null;
+        if (price == null || price.signum() <= 0 || price.compareTo(MAX_PRICE) > 0) {
+            errors.put("price", "Giá là số nguyên từ 1 đến 1000000000 (không dấu chấm).");
+        }
+        // Chỉ nhận tên file ảnh có sẵn (1.jpg đến 30.jpg)
+        if (!image.isEmpty() && !image.matches("([1-9]|[12]\\d|30)\\.jpg")) {
+            errors.put("image", "Ảnh không hợp lệ.");
+        }
+
+        Map<String, String> details = parseDetails(detailsText, "\\R");
+        if (details == null) {
+            errors.put("details", "Mỗi dòng viết \"Tên: giá trị\", tên chỉ gồm chữ và số, tối đa "
+                    + MAX_DETAILS + " dòng.");
+        }
+
+        Product product = new Product(editing ? ControllerHelper.param(request, "id") : null,
+                name, category, price, image);
+        if (details != null) {
+            product.setDetails(details);
+        }
+        if (!errors.isEmpty()) {
+            response.setStatus(422);
+            request.setAttribute("errors", errors);
+            showForm(request, response, product, editing, priceText, detailsText);
+            return;
+        }
+        if (editing) {
+            if (!dao().update(product)) {
+                response.sendError(HttpServletResponse.SC_NOT_FOUND);
+                return;
+            }
+            ControllerHelper.flash(request, "success", "Đã cập nhật " + name + ".");
+        } else {
+            dao().insert(product);
+            ControllerHelper.flash(request, "success", "Đã thêm " + name + ".");
+        }
+        ControllerHelper.redirect(request, response, "/product/index");
+    }
+
+    /**
+     * Tách "Tên: giá trị" thành map. Tên chỉ gồm chữ, số, khoảng trắng nên không chứa
+     * dấu chấm hay $ (hai ký tự có nghĩa đặc biệt trong tên trường của MongoDB).
+     *
+     * @return map theo đúng thứ tự nhập, hoặc null khi có dòng sai
+     */
+    private static Map<String, String> parseDetails(String text, String separator) {
+        Map<String, String> details = new LinkedHashMap<>();
+        for (String line : text.split(separator)) {
+            if (line.isBlank()) {
+                continue;
+            }
+            String[] pair = line.split(":", 2);
+            if (pair.length < 2 || !pair[0].trim().matches("[\\p{L}\\p{M}\\d ]{1,40}")
+                    || pair[1].isBlank() || pair[1].trim().length() > 200) {
+                return null;
+            }
+            details.put(pair[0].trim(), pair[1].trim());
+        }
+        return details.size() > MAX_DETAILS ? null : details;
+    }
+
+    private static String detailsToText(Map<String, String> details) {
+        List<String> lines = new ArrayList<>();
+        details.forEach((key, value) -> lines.add(key + ": " + value));
+        return String.join("\n", lines);
+    }
+
+    private void delete(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        // Nút "Không" gửi action=no thì không xóa
+        if ("yes".equals(request.getParameter("action"))) {
+            boolean deleted = dao().deleteById(ControllerHelper.param(request, "id"));
+            ControllerHelper.flash(request, deleted ? "success" : "danger",
+                    deleted ? "Đã xóa sản phẩm." : "Sản phẩm không còn tồn tại.");
+        }
+        ControllerHelper.redirect(request, response, "/product/index");
+    }
+
+    private void stats(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        List<CategoryStat> stats = dao().statsByCategory();
+        request.setAttribute("stats", stats);
+        request.setAttribute("maxCount", stats.stream().mapToLong(CategoryStat::getCount).max().orElse(1));
+        request.setAttribute("total", stats.stream().mapToLong(CategoryStat::getCount).sum());
+        ControllerHelper.view(request, response, "stats");
+    }
+
+    /** Nạp dữ liệu mẫu, chỉ khi cửa hàng đang trống. */
+    private void seed(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        if (dao().count("", "") == 0) {
+            List<Product> samples = new ArrayList<>();
+            for (int i = 0; i < SAMPLES.length; i++) {
+                String[] s = SAMPLES[i];
+                Product p = new Product(null, s[0], s[1], new BigDecimal(s[2]), (i + 1) + ".jpg");
+                p.setDetails(parseDetails(s[3], ";"));
+                samples.add(p);
+            }
+            dao().insertAll(samples);
+            ControllerHelper.flash(request, "success", "Đã nạp " + SAMPLES.length + " cây mẫu.");
+        }
+        ControllerHelper.redirect(request, response, "/product/index");
+    }
+}
