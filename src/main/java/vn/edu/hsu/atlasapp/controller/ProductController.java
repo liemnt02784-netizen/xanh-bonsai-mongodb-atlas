@@ -137,12 +137,20 @@ public final class ProductController extends HttpServlet {
         String category = ControllerHelper.param(request, "category");
         String sort = ControllerHelper.param(request, "sort");
         String pageParam = ControllerHelper.param(request, "page");
-        long total = dao().count(keyword, category);
+        // Có chữ tìm kiếm thì thử Atlas Search trước; không ra kết quả thì tìm thường
+        long total = keyword.isEmpty() ? 0 : dao().smartCount(keyword, category);
+        boolean smart = total > 0;
+        if (!smart) {
+            total = dao().count(keyword, category);
+        }
         int pageCount = (int) Math.max(1, (total + PAGE_SIZE - 1) / PAGE_SIZE);
         int page = pageParam.matches("\\d{1,6}") ? Integer.parseInt(pageParam) : 1;
         page = Math.min(Math.max(page, 1), pageCount);
 
-        request.setAttribute("products", dao().search(keyword, category, sort, page, PAGE_SIZE));
+        request.setAttribute("products", smart
+                ? dao().smartSearch(keyword, category, sort, page, PAGE_SIZE)
+                : dao().search(keyword, category, sort, page, PAGE_SIZE));
+        request.setAttribute("smart", smart);
         request.setAttribute("q", keyword);
         request.setAttribute("category", category);
         request.setAttribute("sort", sort);

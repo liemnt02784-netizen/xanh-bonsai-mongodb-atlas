@@ -99,4 +99,26 @@ public interface ProductDao {
      * @return sản phẩm (chỉ có id, tên, ảnh, ratingCount, ratingSum), điểm cao đứng đầu
      */
     List<Product> topRated(int limit);
+
+    /**
+     * Tìm "thông minh" bằng Atlas Search: gõ không dấu, sai một chữ vẫn ra.
+     * Chỉ chạy được trên MongoDB Atlas có search index; nơi khác trả rỗng.
+     *
+     * @param keyword chữ người dùng gõ, không rỗng
+     * @param category danh mục, rỗng thì lấy tất cả
+     * @param sort "price_asc", "price_desc", hoặc rỗng để xếp theo độ khớp
+     * @param page trang bắt đầu từ 1
+     * @param pageSize số sản phẩm mỗi trang
+     * @return danh sách; rỗng khi không có kết quả hoặc Atlas Search chưa sẵn sàng
+     */
+    List<Product> smartSearch(String keyword, String category, String sort, int page, int pageSize);
+
+    /**
+     * Đếm kết quả của {@link #smartSearch}.
+     *
+     * @param keyword chữ người dùng gõ
+     * @param category danh mục
+     * @return số kết quả, 0 khi Atlas Search chưa sẵn sàng
+     */
+    long smartCount(String keyword, String category);
 }

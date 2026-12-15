@@ -11,7 +11,7 @@
 
     <form class="filter-bar row g-2" action="<c:url value='/product/index' />" method="get">
         <div class="col-md-5">
-            <input class="form-control" name="q" value="<c:out value='${q}' />" placeholder="Tìm theo tên...">
+            <input class="form-control" name="q" value="<c:out value='${q}' />" placeholder="Tìm theo tên, gõ không dấu cũng được...">
         </div>
         <div class="col-md-3">
             <select class="form-select" name="category">
@@ -31,6 +31,9 @@
         <div class="col-md-1"><button type="submit" class="btn btn-brand w-100" title="Tìm"><i class="bi bi-search"></i></button></div>
     </form>
 
+    <c:if test="${smart}">
+        <p class="smart-note"><i class="bi bi-stars"></i> Kết quả từ <b>Atlas Search</b>: tìm cả khi gõ không dấu hoặc sai một chữ.</p>
+    </c:if>
     <c:choose>
         <c:when test="${emptyShop}">
             <div class="empty">

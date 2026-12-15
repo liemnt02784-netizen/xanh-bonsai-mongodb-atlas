@@ -61,6 +61,7 @@ a { color: var(--brand); }
 .picker img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 10px; border: 3px solid transparent; }
 .picker input:checked + img { border-color: var(--brand); box-shadow: 0 0 0 3px var(--mint); }
 .picker input:focus-visible + img { outline: 3px solid var(--brand-dark); }
+.smart-note { background: var(--mint); color: var(--brand-dark); border-radius: 10px; padding: .6rem 1rem; margin: 0 0 1rem; }
 .empty { text-align: center; padding: 3rem 1rem; color: var(--muted); }
 .bar-row { display: grid; grid-template-columns: 100px 1fr 40px; align-items: center; gap: .8rem; margin: .7rem 0; }
 .bar-track { background: var(--mint); border-radius: 6px; }

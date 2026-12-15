@@ -1,5 +1,6 @@
 package vn.edu.hsu.atlasapp.dao;
 
+import com.mongodb.MongoCommandException;
 import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.Accumulators;
 import com.mongodb.client.model.Aggregates;
@@ -28,6 +29,29 @@ import vn.edu.hsu.atlasapp.model.Review;
  * @author Nhóm 3
  */
 public class MongoProductDao implements ProductDao {
+
+    /** Tên search index của Atlas Search trên collection products. */
+    private static final String SEARCH_INDEX = "timkiem";
+
+    /**
+     * Định nghĩa search index: chỉ đánh chỉ mục trường name, với bộ phân tích
+     * "khongdau" gồm chữ thường (lowercase) và bỏ dấu (icuFolding), nên
+     * "tung" tìm ra "Tùng", "thong" tìm ra "Thông".
+     */
+    private static final Document SEARCH_DEFINITION = Document.parse("""
+            { "analyzer": "khongdau", "searchAnalyzer": "khongdau",
+              "mappings": { "dynamic": false,
+                            "fields": { "name": { "type": "string", "analyzer": "khongdau" } } },
+              "analyzers": [ { "name": "khongdau",
+                               "tokenizer": { "type": "standard" },
+                               "tokenFilters": [ { "type": "lowercase" }, { "type": "icuFolding" } ] } ] }
+            """);
+
+    /** Đã thử tạo search index chưa (chỉ thử một lần mỗi lần bật web). */
+    private volatile boolean searchIndexTried;
+
+    /** false khi máy chủ không có Atlas Search (ví dụ MongoDB cài trên máy). */
+    private volatile boolean searchSupported = true;
 
     private MongoCollection<Document> products() {
         return MongoConfig.getDatabase().getCollection("products");
@@ -158,6 +182,81 @@ public class MongoProductDao implements ProductDao {
             result.add(p);
         }
         return result;
+    }
+
+    @Override
+    public List<Product> smartSearch(String keyword, String category, String sort, int page, int pageSize) {
+        List<Bson> pipeline = new ArrayList<>(searchStages(keyword, category));
+        // Không chọn sắp xếp thì giữ thứ tự độ khớp mà $search trả về
+        if ("price_asc".equals(sort)) {
+            pipeline.add(Aggregates.sort(Sorts.ascending("price", "_id")));
+        } else if ("price_desc".equals(sort)) {
+            pipeline.add(Aggregates.sort(Sorts.descending("price", "_id")));
+        }
+        pipeline.add(Aggregates.skip((page - 1) * pageSize));
+        pipeline.add(Aggregates.limit(pageSize));
+        List<Product> result = new ArrayList<>();
+        if (!prepareSearch()) {
+            return result;
+        }
+        try {
+            for (Document d : products().aggregate(pipeline)) {
+                result.add(toProduct(d));
+            }
+        } catch (MongoCommandException e) {
+            searchSupported = false; // máy chủ không hiểu $search: dùng cách tìm thường
+        }
+        return result;
+    }
+
+    @Override
+    public long smartCount(String keyword, String category) {
+        if (!prepareSearch()) {
+            return 0;
+        }
+        List<Bson> pipeline = new ArrayList<>(searchStages(keyword, category));
+        pipeline.add(Aggregates.count("n"));
+        try {
+            Document d = products().aggregate(pipeline).first();
+            return d == null ? 0 : ((Number) d.get("n")).longValue();
+        } catch (MongoCommandException e) {
+            searchSupported = false;
+            return 0;
+        }
+    }
+
+    /**
+     * Trạm $search của Atlas Search: tìm trong name, cho phép sai 1 ký tự (fuzzy).
+     * Sau đó lọc danh mục bằng $match như bình thường.
+     */
+    private List<Bson> searchStages(String keyword, String category) {
+        Document text = new Document("query", keyword.trim())
+                .append("path", "name")
+                .append("fuzzy", new Document("maxEdits", 1));
+        List<Bson> stages = new ArrayList<>();
+        stages.add(new Document("$search", new Document("index", SEARCH_INDEX).append("text", text)));
+        if (category != null && !category.isBlank()) {
+            stages.add(Aggregates.match(Filters.eq("category", category)));
+        }
+        return stages;
+    }
+
+    /**
+     * Lần đầu tìm kiếm thì thử tạo search index. Atlas cần khoảng một phút để dựng
+     * index; trong lúc đó $search chưa ra kết quả và web tự dùng cách tìm thường.
+     *
+     * @return true khi nên thử $search
+     */
+    private boolean prepareSearch() {
+        if (searchSupported && !searchIndexTried) {
+            searchIndexTried = true;
+            try {
+                products().createSearchIndex(SEARCH_INDEX, SEARCH_DEFINITION);
+            } catch (RuntimeException e) {
+                // Index đã có, hoặc máy chủ không hỗ trợ: cả hai trường hợp đều đi tiếp
+            }
+        }
+        return searchSupported;
     }
 
     /** Ghép điều kiện lọc. Pattern.quote để chữ người dùng gõ không bị hiểu là regex. */
