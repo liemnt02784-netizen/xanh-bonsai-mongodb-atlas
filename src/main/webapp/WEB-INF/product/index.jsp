@@ -60,6 +60,7 @@
                     <div class="plant-body">
                         <span class="tag"><c:out value="${p.category}" /></span>
                         <h2><a href="<c:url value='/product/detail'><c:param name='id' value='${p.id}' /></c:url>"><c:out value="${p.name}" /></a></h2>
+                        <t:stars value="${p.averageRating}" count="${p.ratingCount}" />
                         <div class="price"><fmt:formatNumber value="${p.price}" pattern="#,##0" /> ₫</div>
                         <div class="d-flex gap-2">
                             <a class="btn btn-sm btn-outline-brand flex-fill" href="<c:url value='/product/edit'><c:param name='id' value='${p.id}' /></c:url>"><i class="bi bi-pencil"></i> Sửa</a>

@@ -15,6 +15,7 @@
         <div>
             <span class="tag"><c:out value="${product.category}" /></span>
             <h1><c:out value="${product.name}" /></h1>
+            <t:stars value="${product.averageRating}" count="${product.ratingCount}" />
             <p class="detail-price"><fmt:formatNumber value="${product.price}" pattern="#,##0" /> ₫</p>
             <%-- Mỗi cây có thông tin khác nhau: đọc thẳng từ document con details --%>
             <c:if test="${not empty product.details}">
@@ -30,6 +31,50 @@
             </div>
         </div>
     </article>
+
+    <%-- Đánh giá nằm ngay trong document sản phẩm (mảng reviews), không có bảng riêng --%>
+    <section class="reviews" id="danh-gia">
+        <h2 class="section-title">Đánh giá của khách <small>${product.ratingCount} lượt</small></h2>
+        <div class="review-grid">
+            <div class="form-card">
+                <c:choose>
+                    <c:when test="${reviewed}">
+                        <p class="m-0"><i class="bi bi-check-circle text-success"></i> Bạn đã đánh giá cây này. Cảm ơn bạn!</p>
+                    </c:when>
+                    <c:otherwise>
+                        <form action="<c:url value='/product/review' />" method="post" novalidate>
+                            <input type="hidden" name="id" value="${product.id}">
+                            <label class="form-label fw-semibold d-block">Bạn chấm mấy sao?</label>
+                            <%-- Xếp ngược 5 đến 1 để CSS tô sáng các sao bên trái sao đang chọn --%>
+                            <div class="star-input">
+                                <c:forEach var="i" begin="0" end="4">
+                                    <c:set var="n" value="${5 - i}" />
+                                    <input type="radio" id="sao${n}" name="rating" value="${n}" ${ratingText == n.toString() ? 'checked' : ''}>
+                                    <label for="sao${n}" title="${n} sao"><i class="bi bi-star-fill"></i></label>
+                                </c:forEach>
+                            </div>
+                            <textarea class="form-control mt-3" name="comment" rows="3" maxlength="300" placeholder="Cảm nhận của bạn (không bắt buộc)"><c:out value="${commentText}" /></textarea>
+                            <c:if test="${not empty reviewError}"><div class="text-danger small mt-2"><c:out value="${reviewError}" /></div></c:if>
+                            <button type="submit" class="btn btn-brand mt-3"><i class="bi bi-send"></i> Gửi đánh giá</button>
+                        </form>
+                    </c:otherwise>
+                </c:choose>
+            </div>
+            <div>
+                <c:if test="${empty product.reviews}"><p class="text-secondary">Chưa có đánh giá nào. Hãy là người đầu tiên!</p></c:if>
+                <c:forEach var="r" items="${product.reviews}">
+                    <div class="review">
+                        <div class="d-flex justify-content-between flex-wrap gap-2">
+                            <strong><i class="bi bi-person-circle"></i> <c:out value="${r.username}" /></strong>
+                            <span class="text-secondary small"><fmt:formatDate value="${r.createdDate}" pattern="dd/MM/yyyy" timeZone="Asia/Ho_Chi_Minh" /></span>
+                        </div>
+                        <t:stars value="${r.rating}" />
+                        <c:if test="${not empty r.comment}"><p class="mb-0 mt-1"><c:out value="${r.comment}" /></p></c:if>
+                    </div>
+                </c:forEach>
+            </div>
+        </div>
+    </section>
 
     <c:if test="${not empty related}">
         <h2 class="section-title">Cây cùng danh mục</h2>

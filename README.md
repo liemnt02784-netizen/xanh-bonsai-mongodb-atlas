@@ -9,8 +9,9 @@ Thành viên: Nguyễn Thành Liêm, Đỗ Nguyễn Tuấn Kiệt, Nguyễn Hùn
 - Đăng ký, đăng nhập, đăng xuất (mật khẩu băm bằng BCrypt)
 - Xem, thêm, sửa, xóa sản phẩm (id, name, category, price)
 - Trang chi tiết với thông tin thêm khác nhau cho từng cây
+- Đánh giá 1 đến 5 sao kèm lời bình, lưu ngay trong document của cây (mảng reviews), mỗi tài khoản chấm một lần
 - Tìm theo tên, lọc danh mục, sắp xếp theo giá, phân trang
-- Thống kê theo danh mục bằng Aggregation Pipeline
+- Thống kê theo danh mục và xếp hạng cây được đánh giá cao nhất bằng Aggregation Pipeline
 
 ## Công nghệ
 

@@ -7,6 +7,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,9 +17,10 @@ import java.util.Optional;
 import vn.edu.hsu.atlasapp.dao.ProductDao;
 import vn.edu.hsu.atlasapp.model.CategoryStat;
 import vn.edu.hsu.atlasapp.model.Product;
+import vn.edu.hsu.atlasapp.model.Review;
 
 /**
- * CRUD sản phẩm, trang chi tiết, tìm kiếm, phân trang và thống kê.
+ * CRUD sản phẩm, trang chi tiết, đánh giá sao, tìm kiếm, phân trang và thống kê.
  *
  * @author Nhóm 3
  */
@@ -29,6 +32,7 @@ public final class ProductController extends HttpServlet {
     private static final int MAX_DETAILS = 8;
     private static final List<String> CATEGORIES = List.of("Thông", "Tùng bách", "Hoa và lá");
     private static final BigDecimal MAX_PRICE = new BigDecimal("1000000000");
+    private static final int MAX_COMMENT = 300;
 
     /** Dữ liệu mẫu: tên, danh mục, giá, thông tin thêm. Dòng thứ n dùng ảnh n.jpg. */
     private static final String[][] SAMPLES = {
@@ -64,6 +68,21 @@ public final class ProductController extends HttpServlet {
         {"Cây non lá xanh", "Hoa và lá", "690000", "Tuổi cây: 3 năm; Độ khó: Dễ chăm; Hợp với: Người mới chơi"}
     };
 
+    /** Đánh giá mẫu: số thứ tự cây (từ 1), người đánh giá, số sao, lời bình. */
+    private static final String[][] SAMPLE_REVIEWS = {
+        {"1", "lan.nguyen", "5", "Cây khỏe, dáng đẹp hơn trong ảnh. Giao hàng cẩn thận."},
+        {"1", "minhtuan", "4", "Đẹp, nhưng chậu hơi nặng, cần hai người khiêng."},
+        {"2", "hoa.tran", "4", "Lá bạc rất lạ mắt, đặt ở ban công hợp."},
+        {"9", "anh.pham", "5", "Thân lũa đẹp xuất sắc, đáng tiền."},
+        {"9", "lan.nguyen", "5", "Thợ đến cắt tỉa đúng hẹn."},
+        {"11", "quocbao", "3", "Dáng đẹp nhưng cần tưới mỗi ngày, hơi mất công."},
+        {"15", "hoa.tran", "5", "Nhỏ xinh, để bàn làm việc rất hợp."},
+        {"21", "minhtuan", "4", "Hoa nở nhiều, màu tím đẹp."},
+        {"22", "quocbao", "5", "Giá rẻ, dễ chăm, mua làm quà rất ổn."},
+        {"22", "anh.pham", "4", "Cây nhỏ hơn mình nghĩ nhưng khỏe."},
+        {"23", "lan.nguyen", "5", "Tết nở đúng dịp, cả nhà thích."}
+    };
+
     @Override
     protected void service(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -76,6 +95,7 @@ public final class ProductController extends HttpServlet {
                 case "update" -> save(request, response, true);
                 case "delete" -> delete(request, response);
                 case "seed" -> seed(request, response);
+                case "review" -> review(request, response);
                 default -> response.sendError(HttpServletResponse.SC_NOT_FOUND);
             }
             return;
@@ -146,6 +166,9 @@ public final class ProductController extends HttpServlet {
                 .filter(p -> !p.getId().equals(product.getId())).limit(4).toList();
         request.setAttribute("product", product);
         request.setAttribute("related", related);
+        String me = (String) request.getSession().getAttribute("loginUser");
+        request.setAttribute("reviewed",
+                product.getReviews().stream().anyMatch(r -> r.getUsername().equals(me)));
         ControllerHelper.view(request, response, "detail");
     }
 
@@ -251,12 +274,45 @@ public final class ProductController extends HttpServlet {
         ControllerHelper.redirect(request, response, "/product/index");
     }
 
+    /** Khách chấm sao và để lại lời bình cho một cây. */
+    private void review(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+        String id = ControllerHelper.param(request, "id");
+        Optional<Product> found = dao().findById(id);
+        if (found.isEmpty()) {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+        String ratingText = ControllerHelper.param(request, "rating");
+        String comment = ControllerHelper.param(request, "comment");
+        String error = null;
+        if (!ratingText.matches("[1-5]")) {
+            error = "Hãy chọn từ 1 đến 5 sao.";
+        } else if (comment.length() > MAX_COMMENT) {
+            error = "Lời bình tối đa " + MAX_COMMENT + " ký tự.";
+        }
+        if (error != null) {
+            response.setStatus(422);
+            request.setAttribute("reviewError", error);
+            request.setAttribute("ratingText", ratingText);
+            request.setAttribute("commentText", comment);
+            detail(request, response);
+            return;
+        }
+        String me = (String) request.getSession().getAttribute("loginUser");
+        boolean added = dao().addReview(id, new Review(me, Integer.parseInt(ratingText), comment, Instant.now()));
+        ControllerHelper.flash(request, added ? "success" : "warning",
+                added ? "Cảm ơn bạn đã đánh giá." : "Bạn đã đánh giá cây này rồi.");
+        ControllerHelper.redirect(request, response, "/product/detail?id=" + found.get().getId());
+    }
+
     private void stats(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         List<CategoryStat> stats = dao().statsByCategory();
         request.setAttribute("stats", stats);
         request.setAttribute("maxCount", stats.stream().mapToLong(CategoryStat::getCount).max().orElse(1));
         request.setAttribute("total", stats.stream().mapToLong(CategoryStat::getCount).sum());
+        request.setAttribute("topRated", dao().topRated(5));
         ControllerHelper.view(request, response, "stats");
     }
 
@@ -269,6 +325,16 @@ public final class ProductController extends HttpServlet {
                 Product p = new Product(null, s[0], s[1], new BigDecimal(s[2]), (i + 1) + ".jpg");
                 p.setDetails(parseDetails(s[3], ";"));
                 samples.add(p);
+            }
+            // Gắn sẵn vài đánh giá để trang danh sách và thống kê có số liệu ngay
+            Instant at = Instant.now().minus(Duration.ofDays(SAMPLE_REVIEWS.length));
+            for (String[] r : SAMPLE_REVIEWS) {
+                Product p = samples.get(Integer.parseInt(r[0]) - 1);
+                int rating = Integer.parseInt(r[2]);
+                p.getReviews().add(new Review(r[1], rating, r[3], at));
+                p.setRatingCount(p.getRatingCount() + 1);
+                p.setRatingSum(p.getRatingSum() + rating);
+                at = at.plus(Duration.ofDays(1));
             }
             dao().insertAll(samples);
             ControllerHelper.flash(request, "success", "Đã nạp " + SAMPLES.length + " cây mẫu.");

@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 import vn.edu.hsu.atlasapp.model.CategoryStat;
 import vn.edu.hsu.atlasapp.model.Product;
+import vn.edu.hsu.atlasapp.model.Review;
 
 /**
  * Hợp đồng truy cập dữ liệu sản phẩm (collection {@code products}).
@@ -80,4 +81,22 @@ public interface ProductDao {
      * @return mỗi danh mục một dòng, nhiều sản phẩm nhất đứng đầu
      */
     List<CategoryStat> statsByCategory();
+
+    /**
+     * Thêm một đánh giá vào mảng reviews của sản phẩm. Mỗi tài khoản chỉ đánh giá
+     * một lần cho mỗi cây.
+     *
+     * @param productId chuỗi hex của _id
+     * @param review đánh giá hợp lệ
+     * @return true khi thêm được; false khi tài khoản này đã đánh giá cây rồi
+     */
+    boolean addReview(String productId, Review review);
+
+    /**
+     * Các cây có điểm đánh giá trung bình cao nhất.
+     *
+     * @param limit số cây tối đa
+     * @return sản phẩm (chỉ có id, tên, ảnh, ratingCount, ratingSum), điểm cao đứng đầu
+     */
+    List<Product> topRated(int limit);
 }
