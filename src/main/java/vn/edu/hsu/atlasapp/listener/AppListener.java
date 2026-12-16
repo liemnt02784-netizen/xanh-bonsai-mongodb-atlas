@@ -13,18 +13,23 @@ import vn.edu.hsu.atlasapp.dao.MongoUserDao;
  *
  * @author Nhóm 3
  */
+// @WebListener: Tomcat tự gọi lớp này khi bật và khi tắt web, không cần khai báo trong web.xml.
 @WebListener
 public class AppListener implements ServletContextListener {
 
     @Override
     public void contextInitialized(ServletContextEvent event) {
+        // ServletContext là "kho chung" của cả web: mọi servlet đều đọc được.
         ServletContext context = event.getServletContext();
+        // Tạo DAO MỘT lần, dùng chung cho mọi request (controller lấy ra bằng getAttribute).
+        // Muốn đổi sang SQL Server chỉ cần thay 2 dòng này bằng lớp DAO khác.
         context.setAttribute("productDao", new MongoProductDao());
         context.setAttribute("userDao", new MongoUserDao());
     }
 
     @Override
     public void contextDestroyed(ServletContextEvent event) {
+        // Web tắt thì đóng kết nối tới Atlas cho gọn.
         MongoConfig.close();
     }
 }

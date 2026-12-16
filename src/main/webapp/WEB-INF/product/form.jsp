@@ -1,16 +1,21 @@
 <%@ page contentType="text/html" pageEncoding="UTF-8" %>
 <%@ taglib prefix="t" tagdir="/WEB-INF/tags" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%-- Form dùng chung cho THÊM và SỬA. editing do ProductController.showForm gắn vào request. --%>
 <t:view title="${editing ? 'Sửa sản phẩm' : 'Thêm sản phẩm'}">
     <h1 class="section-title">${editing ? 'Sửa sản phẩm' : 'Thêm sản phẩm'}</h1>
+    <%-- Sửa thì gửi tới /product/update, thêm thì /product/create. novalidate: tắt kiểm tra của trình duyệt, server tự validate. --%>
     <form class="form-card" action="<c:url value="${editing ? '/product/update' : '/product/create'}" />" method="post" novalidate>
+        <%-- Ô ẩn id: chỉ có khi sửa, để server biết sửa cây nào. --%>
         <c:if test="${editing}">
             <input type="hidden" name="id" value="<c:out value='${product.id}' />">
         </c:if>
         <div class="row g-3">
             <div class="col-md-6">
                 <label class="form-label" for="name">Tên</label>
+                <%-- Có lỗi thì thêm class is-invalid (viền đỏ). c:out in chữ người dùng gõ ở dạng chữ, chống chèn mã. --%>
                 <input class="form-control ${not empty errors.name ? 'is-invalid' : ''}" id="name" name="name" value="<c:out value='${product.name}' />">
+                <%-- Câu báo lỗi lấy từ Map errors mà controller gắn vào request. --%>
                 <div class="invalid-feedback">${errors.name}</div>
             </div>
             <div class="col-md-3">

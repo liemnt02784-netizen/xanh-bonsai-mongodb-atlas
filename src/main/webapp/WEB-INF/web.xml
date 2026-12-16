@@ -3,10 +3,12 @@
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-app_6_0.xsd"
          version="6.0">
+    <!-- Định dạng ngày, số tiền theo kiểu Việt Nam cho thẻ fmt: -->
     <context-param>
         <param-name>jakarta.servlet.jsp.jstl.fmt.locale</param-name>
         <param-value>vi_VN</param-value>
     </context-param>
+    <!-- Phiên đăng nhập: hết hạn sau 30 phút không thao tác; cookie HttpOnly nên JavaScript không đọc được -->
     <session-config>
         <session-timeout>30</session-timeout>
         <cookie-config>
@@ -20,6 +22,7 @@
         <servlet-name>default</servlet-name>
         <url-pattern>/assets/*</url-pattern>
     </servlet-mapping>
+    <!-- Trang lỗi riêng: 404 khi không tìm thấy, 500 khi có lỗi bất kỳ (không in chi tiết lỗi ra cho người dùng) -->
     <error-page>
         <error-code>404</error-code>
         <location>/WEB-INF/error/404.jsp</location>

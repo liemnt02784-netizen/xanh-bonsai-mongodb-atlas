@@ -6,9 +6,11 @@
         <img src="<c:url value='/assets/pictures/hero.jpg' />" alt="Cây bonsai">
         <div class="auth-body">
             <h1>Đăng nhập</h1>
+            <%-- error do AccountController.invalid gắn vào khi đăng nhập sai (mã 422). --%>
             <c:if test="${not empty error}">
                 <div class="alert alert-danger"><c:out value="${error}" /></div>
             </c:if>
+            <%-- Gửi POST /account/login. required: trình duyệt nhắc ngay nếu để trống. --%>
             <form action="<c:url value='/account/login' />" method="post">
                 <label class="form-label" for="username">Tên đăng nhập</label>
                 <input class="form-control mb-3" id="username" name="username" value="<c:out value='${param.username}' />" required autofocus>

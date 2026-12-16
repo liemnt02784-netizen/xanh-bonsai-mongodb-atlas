@@ -6,6 +6,7 @@
         <img src="<c:url value='/assets/pictures/2.jpg' />" alt="Cây bonsai">
         <div class="auth-body">
             <h1>Tạo tài khoản</h1>
+            <%-- Câu lỗi khi đăng ký sai: tên, mật khẩu ngắn, nhập lại không khớp, trùng tên. --%>
             <c:if test="${not empty error}">
                 <div class="alert alert-danger"><c:out value="${error}" /></div>
             </c:if>

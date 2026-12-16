@@ -3,6 +3,7 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
+<%-- Trang chi tiết một cây. product, related, reviewed do ProductController.detail gắn vào request. --%>
 <t:view title="${product.name}">
     <a class="back-link" href="<c:url value='/product/index' />"><i class="bi bi-arrow-left"></i> Bộ sưu tập</a>
     <article class="detail">
@@ -18,6 +19,7 @@
             <t:stars value="${product.averageRating}" count="${product.ratingCount}" />
             <p class="detail-price"><fmt:formatNumber value="${product.price}" pattern="#,##0" /> ₫</p>
             <%-- Mỗi cây có thông tin khác nhau: đọc thẳng từ document con details --%>
+            <%-- details là document con: cây nào có trường nào thì in trường đó, không cố định cột như SQL. --%>
             <c:if test="${not empty product.details}">
                 <dl class="detail-list">
                     <c:forEach var="d" items="${product.details}">
@@ -42,6 +44,7 @@
                         <p class="m-0"><i class="bi bi-check-circle text-success"></i> Bạn đã đánh giá cây này. Cảm ơn bạn!</p>
                     </c:when>
                     <c:otherwise>
+                        <%-- Form chấm sao, gửi POST /product/review. Chỉ hiện khi người này chưa chấm cây này. --%>
                         <form action="<c:url value='/product/review' />" method="post" novalidate>
                             <input type="hidden" name="id" value="${product.id}">
                             <label class="form-label fw-semibold d-block">Bạn chấm mấy sao?</label>
@@ -62,6 +65,7 @@
             </div>
             <div>
                 <c:if test="${empty product.reviews}"><p class="text-secondary">Chưa có đánh giá nào. Hãy là người đầu tiên!</p></c:if>
+                <%-- In mảng reviews nằm ngay trong document cây (không cần JOIN bảng khác). --%>
                 <c:forEach var="r" items="${product.reviews}">
                     <div class="review">
                         <div class="d-flex justify-content-between flex-wrap gap-2">

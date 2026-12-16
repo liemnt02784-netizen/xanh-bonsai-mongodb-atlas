@@ -12,6 +12,7 @@ import java.io.IOException;
  *
  * @author Nhóm 3
  */
+// Controller trang chủ. Chỉ FrontController mới forward tới được (vì nằm trong /WEB-INF).
 @WebServlet("/WEB-INF/home")
 public final class HomeController extends HttpServlet {
 
@@ -19,6 +20,7 @@ public final class HomeController extends HttpServlet {
     protected void service(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         if ("index".equals(request.getAttribute("action"))) {
+            // Hiện /WEB-INF/home/index.jsp
             ControllerHelper.view(request, response, "index");
         } else {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);

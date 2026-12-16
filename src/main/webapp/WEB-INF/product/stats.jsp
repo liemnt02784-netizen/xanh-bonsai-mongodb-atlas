@@ -3,6 +3,7 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
+<%-- stats (theo danh mục) và topRated (xếp hạng) đều do MongoDB tính bằng aggregation. --%>
 <t:view title="Thống kê">
     <h1 class="section-title">Thống kê theo danh mục <small>${total} sản phẩm</small></h1>
     <p class="text-secondary">Tính ngay trong database bằng MongoDB Aggregation Pipeline ($group, $sort).</p>

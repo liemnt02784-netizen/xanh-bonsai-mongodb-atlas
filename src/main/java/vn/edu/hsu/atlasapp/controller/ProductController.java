@@ -24,9 +24,11 @@ import vn.edu.hsu.atlasapp.model.Review;
  *
  * @author Nhóm 3
  */
+// Nhận mọi đường dẫn /product/... (đã qua AuthFilter nên chắc chắn đã đăng nhập).
 @WebServlet("/WEB-INF/product")
 public final class ProductController extends HttpServlet {
 
+    // Các hằng số dùng cho validate và phân trang.
     private static final int PAGE_SIZE = 12;
     private static final int IMAGE_COUNT = 30;
     private static final int MAX_DETAILS = 8;
@@ -86,9 +88,12 @@ public final class ProductController extends HttpServlet {
     @Override
     protected void service(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
+        // action do FrontController tách từ đường dẫn, ví dụ /product/create -> "create".
         String action = (String) request.getAttribute("action");
+        // Gắn sẵn danh mục và số ảnh để form.jsp, index.jsp dùng.
         request.setAttribute("categories", CATEGORIES);
         request.setAttribute("imageCount", IMAGE_COUNT);
+        // POST = các việc GHI dữ liệu. Xóa chỉ nhận POST nên một đường link GET không xóa nhầm được.
         if ("POST".equals(request.getMethod())) {
             switch (action) {
                 case "create" -> save(request, response, false);
@@ -101,6 +106,7 @@ public final class ProductController extends HttpServlet {
             return;
         }
         switch (action) {
+            // GET = các việc chỉ ĐỌC hoặc mở form.
             case "index" -> index(request, response);
             case "create" -> showForm(request, response, new Product(), false, "", "");
             case "detail" -> detail(request, response);
@@ -127,12 +133,14 @@ public final class ProductController extends HttpServlet {
         }
     }
 
+    /** Lấy DAO sản phẩm dùng chung (AppListener tạo lúc bật web). Controller KHÔNG gọi MongoDB trực tiếp. */
     private ProductDao dao() {
         return (ProductDao) getServletContext().getAttribute("productDao");
     }
 
     private void index(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
+        // Đọc các tham số trên đường dẫn: ?q=...&category=...&sort=...&page=...
         String keyword = ControllerHelper.param(request, "q");
         String category = ControllerHelper.param(request, "category");
         String sort = ControllerHelper.param(request, "sort");
@@ -143,10 +151,13 @@ public final class ProductController extends HttpServlet {
         if (!smart) {
             total = dao().count(keyword, category);
         }
+        // Số trang = tổng chia 12, làm tròn lên, ít nhất 1 trang.
         int pageCount = (int) Math.max(1, (total + PAGE_SIZE - 1) / PAGE_SIZE);
+        // Số trang không hợp lệ thì về trang 1; lớn quá thì về trang cuối.
         int page = pageParam.matches("\\d{1,6}") ? Integer.parseInt(pageParam) : 1;
         page = Math.min(Math.max(page, 1), pageCount);
 
+        // Gắn dữ liệu vào request; index.jsp đọc lại bằng ${products}, ${page}, ${total}...
         request.setAttribute("products", smart
                 ? dao().smartSearch(keyword, category, sort, page, PAGE_SIZE)
                 : dao().search(keyword, category, sort, page, PAGE_SIZE));
@@ -157,6 +168,7 @@ public final class ProductController extends HttpServlet {
         request.setAttribute("page", page);
         request.setAttribute("pageCount", pageCount);
         request.setAttribute("total", total);
+        // Cửa hàng trống thì JSP hiện nút "Nạp dữ liệu mẫu".
         request.setAttribute("emptyShop", total == 0 && keyword.isEmpty() && category.isEmpty());
         ControllerHelper.view(request, response, "index");
     }
@@ -164,6 +176,7 @@ public final class ProductController extends HttpServlet {
     /** Trang chi tiết một cây, kèm tối đa 4 cây cùng danh mục. */
     private void detail(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
+        // Tìm cây theo id trên đường dẫn; không thấy thì 404.
         Optional<Product> found = dao().findById(request.getParameter("id"));
         if (found.isEmpty()) {
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
@@ -174,6 +187,7 @@ public final class ProductController extends HttpServlet {
                 .filter(p -> !p.getId().equals(product.getId())).limit(4).toList();
         request.setAttribute("product", product);
         request.setAttribute("related", related);
+        // Người đang xem đã chấm cây này chưa? Rồi thì JSP ẩn form đánh giá.
         String me = (String) request.getSession().getAttribute("loginUser");
         request.setAttribute("reviewed",
                 product.getReviews().stream().anyMatch(r -> r.getUsername().equals(me)));
@@ -183,6 +197,7 @@ public final class ProductController extends HttpServlet {
     private void showForm(HttpServletRequest request, HttpServletResponse response, Product product,
             boolean editing, String priceText, String detailsText) throws ServletException, IOException {
         request.setAttribute("product", product);
+        // editing = true: đang sửa cây cũ; false: thêm cây mới (form.jsp đổi tiêu đề và đường gửi).
         request.setAttribute("editing", editing);
         request.setAttribute("priceText", priceText);
         request.setAttribute("detailsText", detailsText);
@@ -192,19 +207,24 @@ public final class ProductController extends HttpServlet {
     /** Dùng chung cho tạo mới và cập nhật. */
     private void save(HttpServletRequest request, HttpServletResponse response, boolean editing)
             throws ServletException, IOException {
+        // Lấy chữ người dùng gõ ở từng ô của form.
         String name = ControllerHelper.param(request, "name");
         String category = ControllerHelper.param(request, "category");
         String priceText = ControllerHelper.param(request, "price");
         String image = ControllerHelper.param(request, "image");
         String detailsText = ControllerHelper.param(request, "details");
 
+        // VALIDATE: ô nào sai thì thêm một cặp (tên ô, câu báo lỗi). Rỗng = nhập đúng hết.
         Map<String, String> errors = new LinkedHashMap<>();
         if (name.length() < 2 || name.length() > 100) {
             errors.put("name", "Tên từ 2 đến 100 ký tự.");
         }
+        // Danh mục phải là 1 trong 3 danh mục có sẵn (không tin giá trị gửi từ trình duyệt).
         if (!CATEGORIES.contains(category)) {
             errors.put("category", "Hãy chọn danh mục.");
         }
+        // Giá chỉ gồm 1-10 chữ số mới đổi sang số; gõ chữ, số âm, dấu chấm đều thành null.
+        // BigDecimal để tính tiền chính xác (double dễ sai lẻ).
         BigDecimal price = priceText.matches("\\d{1,10}") ? new BigDecimal(priceText) : null;
         if (price == null || price.signum() <= 0 || price.compareTo(MAX_PRICE) > 0) {
             errors.put("price", "Giá là số nguyên từ 1 đến 1000000000 (không dấu chấm).");
@@ -214,23 +234,27 @@ public final class ProductController extends HttpServlet {
             errors.put("image", "Ảnh không hợp lệ.");
         }
 
+        // Thông tin thêm: mỗi dòng "Tên: giá trị". Mỗi cây một kiểu, đây là chỗ MongoDB linh hoạt hơn bảng SQL.
         Map<String, String> details = parseDetails(detailsText, "\\R");
         if (details == null) {
             errors.put("details", "Mỗi dòng viết \"Tên: giá trị\", tên chỉ gồm chữ và số, tối đa "
                     + MAX_DETAILS + " dòng.");
         }
 
+        // Gom các ô thành object Product. Thêm mới thì id = null để MongoDB tự sinh _id.
         Product product = new Product(editing ? ControllerHelper.param(request, "id") : null,
                 name, category, price, image);
         if (details != null) {
             product.setDetails(details);
         }
+        // Có lỗi: trả 422, gắn errors cho form.jsp hiện dưới từng ô, KHÔNG ghi gì xuống Atlas.
         if (!errors.isEmpty()) {
             response.setStatus(422);
             request.setAttribute("errors", errors);
             showForm(request, response, product, editing, priceText, detailsText);
             return;
         }
+        // Nhập đúng hết: sửa (updateOne) hoặc thêm (insertOne) qua DAO.
         if (editing) {
             if (!dao().update(product)) {
                 response.sendError(HttpServletResponse.SC_NOT_FOUND);
@@ -241,6 +265,7 @@ public final class ProductController extends HttpServlet {
             dao().insert(product);
             ControllerHelper.flash(request, "success", "Đã thêm " + name + ".");
         }
+        // Mẫu PRG (Post/Redirect/Get): ghi xong chuyển trang, bấm F5 không thêm cây lần nữa.
         ControllerHelper.redirect(request, response, "/product/index");
     }
 
@@ -266,15 +291,18 @@ public final class ProductController extends HttpServlet {
         return details.size() > MAX_DETAILS ? null : details;
     }
 
+    /** Ngược lại với parseDetails: map thành chữ nhiều dòng để điền sẵn vào form sửa. */
     private static String detailsToText(Map<String, String> details) {
         List<String> lines = new ArrayList<>();
         details.forEach((key, value) -> lines.add(key + ": " + value));
         return String.join("\n", lines);
     }
 
+    /** Trang hỏi lại có hai nút cùng tên action: "Có, xóa" gửi yes, "Không" gửi no. */
     private void delete(HttpServletRequest request, HttpServletResponse response) throws IOException {
         // Nút "Không" gửi action=no thì không xóa
         if ("yes".equals(request.getParameter("action"))) {
+            // deleteById trả false khi cây đã bị người khác xóa trước.
             boolean deleted = dao().deleteById(ControllerHelper.param(request, "id"));
             ControllerHelper.flash(request, deleted ? "success" : "danger",
                     deleted ? "Đã xóa sản phẩm." : "Sản phẩm không còn tồn tại.");
@@ -294,6 +322,7 @@ public final class ProductController extends HttpServlet {
         String ratingText = ControllerHelper.param(request, "rating");
         String comment = ControllerHelper.param(request, "comment");
         String error = null;
+        // VALIDATE: số sao 1-5, lời bình tối đa 300 ký tự.
         if (!ratingText.matches("[1-5]")) {
             error = "Hãy chọn từ 1 đến 5 sao.";
         } else if (comment.length() > MAX_COMMENT) {
@@ -308,6 +337,8 @@ public final class ProductController extends HttpServlet {
             return;
         }
         String me = (String) request.getSession().getAttribute("loginUser");
+        // Tên người chấm lấy từ phiên, không lấy từ form, nên không ai chấm giả danh người khác được.
+        // addReview trả false nếu người này đã chấm cây này rồi.
         boolean added = dao().addReview(id, new Review(me, Integer.parseInt(ratingText), comment, Instant.now()));
         ControllerHelper.flash(request, added ? "success" : "warning",
                 added ? "Cảm ơn bạn đã đánh giá." : "Bạn đã đánh giá cây này rồi.");
@@ -316,6 +347,7 @@ public final class ProductController extends HttpServlet {
 
     private void stats(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
+        // Hai phép thống kê đều do MongoDB tính (aggregation), Java chỉ nhận kết quả.
         List<CategoryStat> stats = dao().statsByCategory();
         request.setAttribute("stats", stats);
         request.setAttribute("maxCount", stats.stream().mapToLong(CategoryStat::getCount).max().orElse(1));
@@ -326,6 +358,7 @@ public final class ProductController extends HttpServlet {
 
     /** Nạp dữ liệu mẫu, chỉ khi cửa hàng đang trống. */
     private void seed(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        // Chỉ nạp khi cửa hàng trống: bấm hai lần không bị nhân đôi dữ liệu.
         if (dao().count("", "") == 0) {
             List<Product> samples = new ArrayList<>();
             for (int i = 0; i < SAMPLES.length; i++) {
@@ -344,6 +377,7 @@ public final class ProductController extends HttpServlet {
                 p.setRatingSum(p.getRatingSum() + rating);
                 at = at.plus(Duration.ofDays(1));
             }
+            // insertMany: gửi cả 30 cây lên Atlas trong MỘT lệnh.
             dao().insertAll(samples);
             ControllerHelper.flash(request, "success", "Đã nạp " + SAMPLES.length + " cây mẫu.");
         }

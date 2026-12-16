@@ -3,12 +3,14 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
+<%-- Trang danh sách. Dữ liệu do ProductController.index gắn vào request: products, page, pageCount, total, smart... --%>
 <t:view title="Sản phẩm">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
         <h1 class="section-title m-0">Bộ sưu tập <small>${total} sản phẩm</small></h1>
         <a class="btn btn-brand" href="<c:url value='/product/create' />"><i class="bi bi-plus-lg"></i> Thêm sản phẩm</a>
     </div>
 
+    <%-- Form tìm kiếm dùng GET: chữ tìm nằm trên đường dẫn (?q=...), chép link gửi người khác được. --%>
     <form class="filter-bar row g-2" action="<c:url value='/product/index' />" method="get">
         <div class="col-md-5">
             <input class="form-control" name="q" value="<c:out value='${q}' />" placeholder="Tìm theo tên, gõ không dấu cũng được...">
@@ -31,6 +33,7 @@
         <div class="col-md-1"><button type="submit" class="btn btn-brand w-100" title="Tìm"><i class="bi bi-search"></i></button></div>
     </form>
 
+    <%-- smart = true khi kết quả lấy từ Atlas Search. --%>
     <c:if test="${smart}">
         <p class="smart-note"><i class="bi bi-stars"></i> Kết quả từ <b>Atlas Search</b>: tìm cả khi gõ không dấu hoặc sai một chữ.</p>
     </c:if>
@@ -38,6 +41,7 @@
         <c:when test="${emptyShop}">
             <div class="empty">
                 <p>Cửa hàng chưa có sản phẩm nào.</p>
+                <%-- Nút nạp 30 cây mẫu, chỉ hiện khi cửa hàng trống. --%>
                 <form action="<c:url value='/product/seed' />" method="post">
                     <button type="submit" class="btn btn-outline-brand"><i class="bi bi-magic"></i> Nạp dữ liệu mẫu</button>
                 </form>
@@ -49,6 +53,7 @@
     </c:choose>
 
     <div class="row g-4">
+        <%-- Lặp qua danh sách Product, mỗi cây in một thẻ. ${p.name} gọi p.getName(). --%>
         <c:forEach var="p" items="${products}">
             <div class="col-sm-6 col-lg-3">
                 <div class="plant-card">
@@ -75,6 +80,7 @@
         </c:forEach>
     </div>
 
+    <%-- Thanh phân trang, chỉ hiện khi có hơn 1 trang. --%>
     <c:if test="${pageCount > 1}">
         <nav class="mt-4">
             <ul class="pagination justify-content-center">
